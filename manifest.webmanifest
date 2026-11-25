@@ -1,0 +1,30 @@
+{
+  "name": "词族训练场",
+  "short_name": "词族",
+  "lang": "zh-CN",
+  "description": "雅思、托福、考研核心词与美国 PhD 科研用语：按意群与近反义词族背词、填空、造句、随身听",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#edf1f0",
+  "theme_color": "#0d6f80",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
