@@ -286,7 +286,6 @@ dialog { border: 1px solid var(--line); border-radius: 22px; background: var(--s
 dialog::backdrop { background: rgba(10, 12, 18, 0.42); }
 @media (prefers-reduced-motion: no-preference) { .prog i { transition: width 0.3s; } }
 @media (prefers-reduced-motion: reduce) { .btn, .opt, .quick .card { transition: none; } .btn:active, .opt:active { transform: none; } }
-</style>
 /* 口译 */
 .interp .ipq { display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; padding: 14px 4px 4px; }
 .interp .ipq .zh { font-size: clamp(1.25rem, 4.6vw, 1.7rem); font-weight: 600; line-height: 1.45; max-width: 30em; }
@@ -310,6 +309,7 @@ dialog::backdrop { background: rgba(10, 12, 18, 0.42); }
 .flbtns.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .flbtns [aria-pressed="true"] { box-shadow: 0 0 0 2px currentColor; }
 
+</style>
 <style>
 .fieldmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 10px; }
 .fcell { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -376,7 +376,7 @@ const ST = Object.fromEntries(STAGES.map(s => [s.id, s]));
 
 // ===================== local state =====================
 const LS_KEY = 'lexis-trainer-v2';
-const DEFAULT_LISTEN = { src: 'learning', order: 'freq', repeat: 2, sayCn: true, sayEx: true, sayCol: true, voiceEn: '', voiceZh: '', gap: 1.5, rate: 0.9, loop: true, accent: 'en-US', engine: 'auto', awake: true, size: 50 };
+const DEFAULT_LISTEN = { src: 'learning', order: 'freq', repeat: 2, sayCn: true, sayEx: true, sayCol: true, voiceEn: '', voiceZh: '', gap: 0.8, rate: 2.5, loop: true, accent: 'en-US', engine: 'auto', awake: true, size: 1000 };
 const DEFAULT_SETTINGS = { exam: 'all', field: 'all', newPer: 8, round: 20, mode: 'choice', speed: 0.5, speedDir: 'en2cn', speedN: 120, flashWait: 1.5, flashKind: 'mix', flashSrc: 'all', flashMode: 'judge', flashAns: 0.7, flashV: 2, drillN: 30, drillThink: 10, drillShow: 10, drillScene: 'all', ipN: 10, ipMode: 'see', ipStart: 3, ipChunkT: 3, ipScene: 'all', ipRet: 0.9, ipWarm: true, ipRetell: true, ipMic: true, listen: { ...DEFAULT_LISTEN } };
 const S = { p: {}, ready: [], writings: [], custom: [], customFam: [], settings: { ...DEFAULT_SETTINGS }, day: '', log: {}, lastSettle: null, ph: {}, flash: { pos: {}, lap: 0 }, drill: { rounds: [] }, aiDrills: [], ip: { cards: {}, chunks: {}, adapt: { n: 4 }, hist: [] } };
 function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
@@ -390,6 +390,7 @@ function loadLocal() {
 function migrate() {
   const o = S.settings;
   if (o.flashV !== 2) { o.speed = 0.5; o.speedN = 120; o.speedDir = 'en2cn'; o.flashV = 2; }
+  if (o.listen && o.listenV !== 2) { o.listen.size = 1000; o.listen.rate = 2.5; o.listen.gap = Math.min(o.listen.gap, 0.8); o.listenV = 2; }   // 随身听：每轮 1000 词、2.5 倍速
   S.ph = S.ph || {}; S.flash = Object.assign({ pos: {}, lap: 0 }, S.flash || {}); S.drill = Object.assign({ rounds: [] }, S.drill || {}); S.aiDrills = S.aiDrills || [];
   S.ip = Object.assign({ cards: {}, chunks: {}, adapt: { n: 4 }, hist: [] }, S.ip || {});
 }
@@ -1032,6 +1033,9 @@ function PH(key) { return S.ph[key] || (S.ph[key] = { r: '', n: 0, d: '', dn: 0 
 function peekPh(key) { return S.ph[key] || { r: '', n: 0, d: '', dn: 0 }; }
 function wordCols(w) { return String(w.col || '').split(/;\s*/).map(s => s.trim()).filter(Boolean); }
 function itemKey(it) { return it.k === 'w' ? 'w:' + it.id : it.key; }
+// 全量顺刷分成 10 个大板块（按词表顺序等分），可以从任意板块开始，刷到末尾再回到开头
+function flashBlocks(all) { const n = 10, sz = Math.ceil(all.length / n), B = []; for (let a = 0; a < all.length; a += sz) B.push({ a, b: Math.min(all.length, a + sz) }); return B; }
+function itemLabel(it) { return it.k === 'w' ? ((WMAP[it.id] || {}).w || it.id) : it.t; }
 function flashItems(kind) {
   const out = [], seen = new Set();
   const add = it => { const k = itemKey(it); if (!seen.has(k)) { seen.add(k); out.push(it); } };
@@ -1076,6 +1080,8 @@ function vSpeed(el) {
     <div class="row"><label for="sp-int" class="small">亮</label><input type="range" id="sp-int" min="0.3" max="1.5" step="0.1" value="${o.speed}"><span class="mono" id="sp-int-v">${o.speed.toFixed(1)} 秒</span>
       ${o.flashMode === 'peek' ? '' : `<label for="sp-wait" class="small">遮住后可答</label><input type="range" id="sp-wait" min="0.5" max="3" step="0.5" value="${o.flashWait}"><span class="mono" id="sp-wait-v">${o.flashWait.toFixed(1)} 秒</span>`}</div>
     <p class="small muted">词组一律显示英文，想它的意思和用法。全量 ${all.length} 项，最慢约 ${Math.ceil(all.length * per / 60)} 分钟；反应快时每项 1 秒左右。</p>
+    ${o.flashSrc === 'all' && all.length > 20 ? (() => { const B = flashBlocks(all); const cur = B.findIndex(b => pos >= b.a && pos < b.b);
+      return `<div class="row"><label for="sp-blk" class="small">从第几个大板块开始</label><select class="field" id="sp-blk"><option value="">接着上次（第 ${pos + 1} 项）</option>${B.map((b, i) => `<option value="${b.a}">第 ${i + 1} 板块 · 第 ${b.a + 1}–${b.b} 项 · 从 ${esc(itemLabel(all[b.a]))} 起${i === cur ? '（当前在这里）' : ''}</option>`).join('')}</select></div>`; })() : ''}
     <div class="row"><button class="btn primary" id="sp-go">开始</button>${o.flashSrc === 'all' && pos ? '<button class="btn" id="sp-zero">全量从头开始</button>' : ''}</div></div>`;
   const bindRange = (id, key, vid) => { const r = document.getElementById(id); r.oninput = () => { o[key] = +r.value; document.getElementById(vid).textContent = (+r.value).toFixed(1) + ' 秒'; }; r.onchange = () => persist(); };
   bindRange('sp-int', 'speed', 'sp-int-v');
@@ -1086,6 +1092,7 @@ function vSpeed(el) {
   document.getElementById('sp-n').onchange = e => { o.speedN = +e.target.value; persist(); };
   el.querySelectorAll('[data-fkind]').forEach(b => b.onclick = () => { o.flashKind = b.dataset.fkind; persist(); render(); });
   el.querySelectorAll('[data-fsrc]').forEach(b => b.onclick = () => { o.flashSrc = b.dataset.fsrc; persist(); render(); });
+  const blk = document.getElementById('sp-blk'); if (blk) blk.onchange = e => { if (e.target.value === '') return; S.flash.pos[flashScopeKey()] = +e.target.value; persist(); render(); };
   const z = document.getElementById('sp-zero'); if (z) z.onclick = () => { S.flash.pos[flashScopeKey()] = 0; persist(); render(); };
   document.getElementById('sp-go').onclick = () => startSpeed();
 }
@@ -1918,7 +1925,7 @@ function cnSpoken(cn) { return cn.replace(/（[^）]*）|\([^)]*\)/g, '').replac
 function sleepTok(ms, tok) { return new Promise(r => setTimeout(r, ms)).then(() => tok === L.token); }
 async function playLoop() {
   const tok = ++L.token; L.playing = true; keepAwake(true); drawListen();
-  const o = S.settings.listen;
+  const o = S.settings.listen, k = 1 / Math.max(1, o.rate), zr = Math.min(2.2, Math.max(1.2, o.rate));
   while (tok === L.token) {
     if (L.i >= L.list.length) { if (o.loop && L.list.length) L.i = 0; else break; }
     const w = WMAP[L.list[L.i]]; if (!w) { L.i++; continue; }
@@ -1926,11 +1933,11 @@ async function playLoop() {
     try {
       for (let r = 0; r < o.repeat; r++) {
         await say(spokenWord(w.w), enLang(), o.rate); if (tok !== L.token) return;
-        if (r < o.repeat - 1 && !(await sleepTok(650, tok))) return;
+        if (r < o.repeat - 1 && !(await sleepTok(650 * k, tok))) return;
       }
-      if (o.sayCn) { L.phase = 'cn'; drawNow(); if (!(await sleepTok(300, tok))) return; await say(cnSpoken(w.cn), 'zh-CN', Math.min(1.2, o.rate + 0.1)); if (tok !== L.token) return; }
-      if (o.sayCol && w.col) { L.phase = 'col'; drawNow(); if (!(await sleepTok(350, tok))) return; await say(spokenCol(w.col), enLang(), o.rate); if (tok !== L.token) return; }
-      if (o.sayEx && w.ex) { L.phase = 'ex'; drawNow(); if (!(await sleepTok(300, tok))) return; await say(w.ex.replace(/[{}]/g, ''), enLang(), o.rate); if (tok !== L.token) return; }
+      if (o.sayCn) { L.phase = 'cn'; drawNow(); if (!(await sleepTok(300 * k, tok))) return; await say(cnSpoken(w.cn), 'zh-CN', o.rate > 1.1 ? zr : Math.min(1.2, o.rate + 0.1)); if (tok !== L.token) return; }
+      if (o.sayCol && w.col) { L.phase = 'col'; drawNow(); if (!(await sleepTok(350 * k, tok))) return; await say(spokenCol(w.col), enLang(), o.rate); if (tok !== L.token) return; }
+      if (o.sayEx && w.ex) { L.phase = 'ex'; drawNow(); if (!(await sleepTok(300 * k, tok))) return; await say(w.ex.replace(/[{}]/g, ''), enLang(), o.rate); if (tok !== L.token) return; }
     } catch (e) {
       L.playing = false; L.token++; keepAwake(false);
       const st = document.getElementById('ls-st'); if (st) st.textContent = e && e.code === 'rate_limited' ? '朗读请求太频繁，稍后再播。' : '朗读被中断。点播放继续。';
@@ -1994,10 +2001,11 @@ function vListen(el) {
           <option value="freq" ${o.order === 'freq' ? 'selected' : ''}>今日词频从高到低</option>
           <option value="seq" ${o.order === 'seq' ? 'selected' : ''}>词库顺序（按意群）</option>
           <option value="shuffle" ${o.order === 'shuffle' ? 'selected' : ''}>随机</option></select></label>
-        <label>每轮词数<select class="field" id="ls-size">${[20, 50, 100, 200].map(n => `<option ${o.size === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label>每轮词数<select class="field" id="ls-size">${[20, 50, 100, 200, 500, 1000, 2000].map(n => `<option ${o.size === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label>单词读几遍<select class="field" id="ls-repeat">${[1, 2, 3].map(n => `<option ${o.repeat === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-        <label>语速 <span class="mono" id="ls-rate-v">${o.rate.toFixed(1)}</span><input type="range" id="ls-rate" min="0.7" max="1.3" step="0.1" value="${o.rate}"></label>
-        <label>词与词间隔 <span class="mono" id="ls-gap-v">${o.gap.toFixed(1)} 秒</span><input type="range" id="ls-gap" min="0.5" max="4" step="0.5" value="${o.gap}"></label>
+        <label>语速 <span class="mono" id="ls-rate-v">${o.rate.toFixed(1)}×</span><input type="range" id="ls-rate" min="0.7" max="3" step="0.1" value="${o.rate}"></label>
+        ${eng === 'claude' && o.rate > 1.5 ? '<p class="small muted">Claude 语音最快 1.5×；要 2.5× 请把“发音引擎”换成本机语音引擎。</p>' : ''}
+        <label>词与词间隔 <span class="mono" id="ls-gap-v">${o.gap.toFixed(1)} 秒</span><input type="range" id="ls-gap" min="0.2" max="4" step="0.1" value="${o.gap}"></label>
         <label>口音<select class="field" id="ls-accent"><option value="en-US" ${o.accent === 'en-US' ? 'selected' : ''}>美音</option><option value="en-GB" ${o.accent === 'en-GB' ? 'selected' : ''}>英音</option></select></label>
         ${eng === 'device' ? voiceSelHTML('en', enLang(), o.voiceEn) + voiceSelHTML('zh', 'zh-CN', o.voiceZh) : ''}
         ${tts && hasDeviceTTS ? `<label>发音引擎<select class="field" id="ls-engine"><option value="auto" ${o.engine !== 'device' ? 'selected' : ''}>Claude 语音</option><option value="device" ${o.engine === 'device' ? 'selected' : ''}>本机语音引擎</option></select></label>` : ''}
@@ -2016,7 +2024,7 @@ function vListen(el) {
   const bindSel = (id, key, num) => { const x = document.getElementById(id); if (x) x.onchange = () => { stopListen(); o[key] = num ? +x.value : x.value; persist(); render(); }; };
   bindSel('ls-src', 'src'); bindSel('ls-order', 'order'); bindSel('ls-size', 'size', true); bindSel('ls-repeat', 'repeat', true); bindSel('ls-accent', 'accent'); bindSel('ls-engine', 'engine');
   const rng = (id, key, fmt) => { const x = document.getElementById(id); x.oninput = () => { o[key] = +x.value; document.getElementById(id + '-v').textContent = fmt(+x.value); }; x.onchange = () => persist(); };
-  rng('ls-rate', 'rate', v => v.toFixed(1)); rng('ls-gap', 'gap', v => v.toFixed(1) + ' 秒');
+  rng('ls-rate', 'rate', v => v.toFixed(1) + '×'); rng('ls-gap', 'gap', v => v.toFixed(1) + ' 秒');
   const chk = (id, key) => { document.getElementById(id).onchange = e => { o[key] = e.target.checked; persist(); if (key === 'awake' && L.playing) keepAwake(e.target.checked); }; };
   chk('ls-cn', 'sayCn'); chk('ls-col', 'sayCol'); chk('ls-ex', 'sayEx');
   for (const k of ['en', 'zh']) {
