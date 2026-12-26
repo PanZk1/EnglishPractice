@@ -1,5 +1,5 @@
 // Offline cache for 词族训练场. Bump VERSION when files change.
-const VERSION = 'lexis-71499541b5';
+const VERSION = 'lexis-8d073167db';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
