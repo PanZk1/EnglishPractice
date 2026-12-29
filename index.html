@@ -453,7 +453,7 @@ const ST = Object.fromEntries(STAGES.map(s => [s.id, s]));
 // ===================== local state =====================
 const LS_KEY = 'lexis-trainer-v2';
 const DEFAULT_LISTEN = { src: 'learning', order: 'freq', repeat: 2, sayCn: true, sayEx: true, sayCol: true, voiceEn: '', voiceZh: '', gap: 0.8, rate: 2.5, loop: true, accent: 'en-US', engine: 'auto', awake: true, size: 1000, oralOrder: 'zh-en', oralThink: 2, oralRate: 1.2, oralRepeat: 1, oralVar: 1, saySyn: true };
-const DEFAULT_SETTINGS = { exam: 'all', field: 'all', newPer: 8, round: 20, mode: 'choice', speed: 0.5, speedDir: 'en2cn', speedN: 120, flashWait: 1.5, flashKind: 'mix', flashSrc: 'all', flashMode: 'judge', flashAns: 0.7, flashBack: true, flashRootSec: 1.5, flashVoice: 'off', flashRate: 1.8, flashGroup: true, flashV: 2, ipVar: true, qfN: 1000, qfDir: 'zh2en', qfQ: 2, qfA: 2, qfOrder: 'seq', qfVoice: 'off', qfRate: 1.5, qfVar: true, drillN: 30, drillThink: 10, drillShow: 10, drillScene: 'all', ipN: 10, ipMode: 'see', ipStart: 3, ipChunkT: 3, ipScene: 'all', ipRet: 0.9, ipWarm: true, ipRetell: true, ipMic: true, listen: { ...DEFAULT_LISTEN } };
+const DEFAULT_SETTINGS = { exam: 'all', field: 'all', newPer: 8, round: 20, mode: 'choice', speed: 0.5, speedDir: 'en2cn', speedN: 120, flashWait: 1.5, flashKind: 'mix', flashSrc: 'all', flashMode: 'judge', flashAns: 0.7, flashBack: true, flashRootSec: 1.5, flashVoice: 'off', flashRate: 1.8, flashGroup: true, flashV: 2, ipVar: true, qfN: 1000, qfDir: 'zh2en', qfQ: 2, qfA: 2, qfOrder: 'seq', qfVoice: 'zh-en', qfRate: 1.5, qfVar: true, drillN: 30, drillThink: 10, drillShow: 10, drillScene: 'all', ipN: 10, ipMode: 'see', ipStart: 3, ipChunkT: 3, ipScene: 'all', ipRet: 0.9, ipWarm: true, ipRetell: true, ipMic: true, listen: { ...DEFAULT_LISTEN } };
 const S = { p: {}, ready: [], writings: [], custom: [], customFam: [], settings: { ...DEFAULT_SETTINGS }, day: '', log: {}, lastSettle: null, ph: {}, flash: { pos: {}, lap: 0 }, drill: { rounds: [] }, aiDrills: [], ip: { cards: {}, chunks: {}, adapt: { n: 4 }, hist: [] } };
 function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function loadLocal() {
@@ -466,6 +466,7 @@ function loadLocal() {
 function migrate() {
   const o = S.settings;
   if (o.flashV !== 2) { o.speed = 0.5; o.speedN = 120; o.speedDir = 'en2cn'; o.flashV = 2; }
+  if (o.qfV !== 1) { o.qfVoice = 'zh-en'; o.qfV = 1; }   // 句子快刷默认朗读
   if (o.listen && o.listenV !== 2) { o.listen.size = 1000; o.listen.rate = 2.5; o.listen.gap = Math.min(o.listen.gap, 0.8); o.listenV = 2; }   // 随身听：每轮 1000 词、2.5 倍速
   S.ph = S.ph || {}; S.flash = Object.assign({ pos: {}, lap: 0 }, S.flash || {}); S.drill = Object.assign({ rounds: [] }, S.drill || {}); S.aiDrills = S.aiDrills || [];
   S.ip = Object.assign({ cards: {}, chunks: {}, adapt: { n: 4 }, hist: [] }, S.ip || {});
@@ -2097,7 +2098,7 @@ function qfDraw() {
   const o = S.settings, it = QF.q[QF.i], d = DMAP[it.id], vs = (VARS[d.id] || []);
   const showVar = o.qfVar && QF.phase === 'a' && vs.length;
   el.innerHTML = `<div class="card stack interp qf">
-    <div class="qbar"><span class="mono">${QF.i + 1} / ${QF.q.length}</span><span class="small muted">${esc(d.sc || '')}${it.redo ? ' · 本轮重刷' : ''}</span><span class="row"><button class="btn" id="qf-pause">${QF.paused ? '继续（空格）' : '暂停（空格）'}</button><button class="btn" id="qf-stop">结束</button></span></div>
+    <div class="qbar"><span class="mono">${QF.i + 1} / ${QF.q.length}</span><span class="small muted">${esc(d.sc || '')}${it.redo ? ' · 本轮重刷' : ''}</span><span class="row"><button class="btn" id="qf-vo" title="朗读：不读 → 读英文 → 读中文 + 英文">${{ off: '🔇 不读', en: '🔊 读英文', 'zh-en': '🔊 读中英' }[qfVoice()]}</button><button class="btn" id="qf-pause">${QF.paused ? '继续（空格）' : '暂停（空格）'}</button><button class="btn" id="qf-stop">结束</button></span></div>
     <div class="tbar"><i style="width:${QF.i / QF.q.length * 100}%"></i></div>
     <div class="ipq">${passCtx(d, o.qfDir !== 'en')}<div class="zh ${o.qfDir !== 'zh2en' ? 'en' : ''}">${o.qfDir === 'en' ? hlTargets(d.e[0], d) : esc(qfFront(d))}</div></div>
     <div class="qf-a" style="visibility:${QF.phase === 'a' ? 'visible' : 'hidden'}${o.qfDir === 'en' ? ';display:none' : ''}"><div class="ex big ${o.qfDir === 'en2zh' ? '' : 'en'}">${o.qfDir === 'en2zh' ? esc(qfBack(d)) : hlTargets(d.e[0], d)}</div>
@@ -2107,6 +2108,7 @@ function qfDraw() {
   </div>`;
   document.getElementById('qf-stop').onclick = () => { QF.q = QF.q.slice(0, QF.i + (QF.phase === 'a' ? 1 : 0)); if (QF.phase === 'a') qfAdvance(); else { clearTimeout(qfT); hush(); qfDraw(); } };
   document.getElementById('qf-pause').onclick = qfPause;
+  document.getElementById('qf-vo').onclick = () => { if (!canSpeak()) { toast('这个浏览器没有可用的语音引擎'); return; } const order = ['off', 'en', 'zh-en']; o.qfVoice = order[(order.indexOf(qfVoice()) + 1) % 3]; persist(); if (o.qfVoice === 'off') hush(); qfDraw(); };
   el.querySelectorAll('[data-qf]').forEach(b => b.onclick = () => qfMark(+b.dataset.qf));
 }
 function qfVoice() { const v = S.settings.qfVoice; return !canSpeak() ? 'off' : v === true ? 'en' : (v || 'off'); }
@@ -2170,6 +2172,7 @@ function qfSetupHTML() {
       <label>${o.qfDir === 'en' ? '每句亮' : '答案亮'}<select class="field" id="qf-a">${[1, 1.5, 2, 2.5, 3, 4, 5].map(n => `<option value="${n}" ${o.qfA === n ? 'selected' : ''}>${n} 秒</option>`).join('')}</select></label>
       <label>顺序<select class="field" id="qf-ord"><option value="seq" ${o.qfOrder !== 'shuffle' ? 'selected' : ''}>到期复习在前，然后按题库顺序</option><option value="shuffle" ${o.qfOrder === 'shuffle' ? 'selected' : ''}>打乱</option></select></label>
       <label>朗读<select class="field" id="qf-voice" ${canSpeak() ? '' : 'disabled'}><option value="off" ${qfVoice() === 'off' ? 'selected' : ''}>不读（只看，最快）</option><option value="en" ${qfVoice() === 'en' ? 'selected' : ''}>只读英文</option><option value="zh-en" ${qfVoice() === 'zh-en' ? 'selected' : ''}>读中文 + 英文</option></select></label>
+      ${qfVoice() !== 'off' ? `<label>&nbsp;<button class="btn" type="button" id="qf-test">试听</button></label>` : ''}
       ${qfVoice() !== 'off' ? `<label>朗读语速<select class="field" id="qf-rate">${[1, 1.2, 1.5, 1.8, 2, 2.5].map(n => `<option value="${n}" ${o.qfRate === n ? 'selected' : ''}>${n}×</option>`).join('')}</select></label>` : ''}
       <label class="chk"><input type="checkbox" id="qf-var" ${o.qfVar ? 'checked' : ''}> 答案下显示高级句型 / 长难句（有的句子）</label>
     </div>
@@ -2181,6 +2184,7 @@ function qfBind() {
   sel('qf-n', 'qfN', 1); sel('qf-dir', 'qfDir'); if (document.getElementById('qf-q')) sel('qf-q', 'qfQ', 1); sel('qf-a', 'qfA', 1); sel('qf-ord', 'qfOrder');
   sel('qf-voice', 'qfVoice'); if (document.getElementById('qf-rate')) sel('qf-rate', 'qfRate', 1);
   document.getElementById('qf-var').onchange = e => { o.qfVar = e.target.checked; persist(); };
+  const tb = document.getElementById('qf-test'); if (tb) tb.onclick = () => { hush(); const d = ipItems()[0]; if (!d) return; (qfVoice() === 'zh-en' ? say(d.z, 'zh-CN', Math.min(2, o.qfRate + 0.3)) : Promise.resolve()).then(() => say(oralEn(d), enLang(), o.qfRate)).catch(() => toast('朗读失败：检查系统声音或换个声音')); };
   el.onclick = () => { QF = qfBuild(); if (!QF.q.length) { QF = null; toast('这个场景没有题'); return; } qfStep(); };
 }
 document.addEventListener('keydown', e => {
